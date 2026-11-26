@@ -1,7 +1,9 @@
 {
   "domain": "surplife_led",
   "name": "Surplife LED Keyframes",
-  "codeowners": [],
+  "codeowners": [
+    "@Flowingblood"
+  ],
   "config_flow": true,
   "dependencies": [
     "bluetooth_adapters",
@@ -10,8 +12,10 @@
     "panel_custom",
     "websocket_api"
   ],
+  "documentation": "https://github.com/Flowingblood/surplife_led",
   "integration_type": "device",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Flowingblood/surplife_led/issues",
   "requirements": [],
   "version": "1.0.0"
 }

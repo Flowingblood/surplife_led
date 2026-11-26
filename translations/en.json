@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Surplife LED strip",
+        "description": "Pick the strip or type its Bluetooth MAC address. Switch the strip on and close the Surplife app, because the strip accepts only one connection.",
+        "data": {
+          "address": "MAC address",
+          "segment_count": "Number of segments"
+        },
+        "data_description": {
+          "address": "For example 2e:63:09:94:42:49. Strips that Home Assistant sees nearby are listed.",
+          "segment_count": "How many segments of the strip can get their own color. The editor shows this many segments per keyframe."
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "This is not a MAC address. Use the format 2e:63:09:94:42:49.",
+      "device_not_found": "Home Assistant does not see this strip over Bluetooth. Switch it on, close the Surplife app and check that a Bluetooth adapter or proxy is in range."
+    },
+    "abort": {
+      "already_configured": "This strip is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Surplife LED strip",
+        "data": {
+          "segment_count": "Number of segments"
+        },
+        "data_description": {
+          "segment_count": "How many segments of the strip can get their own color. The editor shows this many segments per keyframe."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "device_not_found": {
+      "message": "The Surplife strip {address} is not in Bluetooth range."
+    },
+    "communication_failed": {
+      "message": "Communication with the strip failed: {error}"
+    },
+    "upload_rejected": {
+      "message": "The strip rejected the animation (status {status})."
+    },
+    "animation_too_large": {
+      "message": "The animation has {count} keyframes, but the strip stores at most {limit}."
+    },
+    "unknown_effect": {
+      "message": "There is no animation named {effect}."
+    }
+  }
+}

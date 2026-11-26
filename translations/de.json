@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Surplife-LED-Kette hinzufügen",
+        "description": "Wähle die Kette aus oder gib ihre Bluetooth-MAC-Adresse ein. Schalte die Kette ein und schließe die Surplife-App, denn die Kette erlaubt nur eine Verbindung.",
+        "data": {
+          "address": "MAC-Adresse",
+          "segment_count": "Anzahl der Segmente"
+        },
+        "data_description": {
+          "address": "Zum Beispiel 2e:63:09:94:42:49. Ketten, die Home Assistant in der Nähe sieht, werden aufgelistet.",
+          "segment_count": "Wie viele Segmente der Kette eine eigene Farbe bekommen können. So viele Segmente zeigt der Editor pro Keyframe."
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Das ist keine MAC-Adresse. Verwende das Format 2e:63:09:94:42:49.",
+      "device_not_found": "Home Assistant sieht diese Kette nicht über Bluetooth. Schalte sie ein, schließe die Surplife-App und prüfe, ob ein Bluetooth-Adapter oder -Proxy in Reichweite ist."
+    },
+    "abort": {
+      "already_configured": "Diese Kette ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Surplife-LED-Kette",
+        "data": {
+          "segment_count": "Anzahl der Segmente"
+        },
+        "data_description": {
+          "segment_count": "Wie viele Segmente der Kette eine eigene Farbe bekommen können. So viele Segmente zeigt der Editor pro Keyframe."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "device_not_found": {
+      "message": "Die Surplife-Kette {address} ist nicht in Bluetooth-Reichweite."
+    },
+    "communication_failed": {
+      "message": "Die Verbindung zur Kette ist fehlgeschlagen: {error}"
+    },
+    "upload_rejected": {
+      "message": "Die Kette hat die Animation abgelehnt (Status {status})."
+    },
+    "animation_too_large": {
+      "message": "Die Animation hat {count} Keyframes, die Kette speichert aber höchstens {limit}."
+    },
+    "unknown_effect": {
+      "message": "Es gibt keine Animation mit dem Namen {effect}."
+    }
+  }
+}

@@ -208,11 +208,9 @@ class SurplifeLight(LightEntity, RestoreEntity):
         else:
             file = self._encode(self._colors(animation["keyframes"], factor), animation["speed"])
 
-        # Switching on alone leaves the strip with colors of its own choosing, so the
-        # color is sent after it and plays the wipe animation of the strip.
-        if not self._attr_is_on:
-            await self._async_set_power(True)
-        await self._async_upload(file)
+        # Uploading wakes a switched-off strip with the new colors. The power command would
+        # show the strip's own white first, and a later upload can lose against it.
+        await self._async_play(file)
 
         self._attr_brightness = brightness
         self._attr_hs_color = hs_color
@@ -230,9 +228,7 @@ class SurplifeLight(LightEntity, RestoreEntity):
         """Play keyframes from the editor at the current brightness."""
         factor = (self._attr_brightness or 255) / 255
         file = self._encode(self._colors(keyframes, factor), speed)
-        if not self._attr_is_on:
-            await self._async_set_power(True)
-        await self._async_upload(file)
+        await self._async_play(file)
         self._animation_id = None
         self._attr_is_on = True
         self.async_write_ha_state()
@@ -271,6 +267,19 @@ class SurplifeLight(LightEntity, RestoreEntity):
                     "limit": str(protocol.max_keyframes(self._data.segment_count)),
                 },
             ) from err
+
+    async def _async_play(self, file: bytes) -> None:
+        await self._async_upload(file)
+        if self._attr_is_on:
+            return
+        try:
+            state = await self._data.device.query_state()
+        except SurplifeError:
+            return
+        if not state.is_on:
+            # Only the power command wakes the strip; it drops the color, so send it again.
+            await self._async_set_power(True)
+            await self._async_upload(file)
 
     async def _async_upload(self, file: bytes) -> None:
         try:

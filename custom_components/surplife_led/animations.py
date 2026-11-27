@@ -13,7 +13,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
-from . import protocol
+from ... import protocol
 from .const import DOMAIN
 
 STORAGE_KEY = f"{DOMAIN}.animations"

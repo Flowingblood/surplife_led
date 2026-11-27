@@ -16,7 +16,7 @@ from bleak_retry_connector import (
     establish_connection,
 )
 
-from . import protocol
+from ... import protocol
 
 _LOGGER = logging.getLogger(__name__)
 

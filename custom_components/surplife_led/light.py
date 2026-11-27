@@ -192,7 +192,7 @@ class SurplifeLight(LightEntity, RestoreEntity):
             _LOGGER.debug("Could not read the state of %s: %s", self._address, err)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Show a color or an animation, then switch the strip on."""
+        """Switch the strip on and always send its color or animation again."""
         brightness: int = kwargs.get(ATTR_BRIGHTNESS, self._attr_brightness or 255)
         hs_color: tuple[float, float] = kwargs.get(ATTR_HS_COLOR, self._attr_hs_color or (0.0, 0.0))
         animation = self._active_animation()
@@ -201,18 +201,18 @@ class SurplifeLight(LightEntity, RestoreEntity):
         if (effect := kwargs.get(ATTR_EFFECT)) is not None:
             animation = self._animation_for_effect(effect)
 
-        if ATTR_BRIGHTNESS in kwargs or ATTR_HS_COLOR in kwargs or ATTR_EFFECT in kwargs:
-            factor = brightness / 255
-            if animation is None:
-                color = protocol.hs_to_hsv(*hs_color, factor)
-                file = self._encode([[color] * self._data.segment_count], STATIC_COLOR_SPEED)
-            else:
-                file = self._encode(
-                    self._colors(animation["keyframes"], factor), animation["speed"]
-                )
-            await self._async_upload(file)
+        factor = brightness / 255
+        if animation is None:
+            color = protocol.hs_to_hsv(*hs_color, factor)
+            file = self._encode([[color] * self._data.segment_count], STATIC_COLOR_SPEED)
+        else:
+            file = self._encode(self._colors(animation["keyframes"], factor), animation["speed"])
+
+        # Switching on alone leaves the strip with colors of its own choosing, so the
+        # color is sent after it and plays the wipe animation of the strip.
         if not self._attr_is_on:
             await self._async_set_power(True)
+        await self._async_upload(file)
 
         self._attr_brightness = brightness
         self._attr_hs_color = hs_color
@@ -229,9 +229,10 @@ class SurplifeLight(LightEntity, RestoreEntity):
     async def async_show_preview(self, keyframes: list[list[str]], speed: int) -> None:
         """Play keyframes from the editor at the current brightness."""
         factor = (self._attr_brightness or 255) / 255
-        await self._async_upload(self._encode(self._colors(keyframes, factor), speed))
+        file = self._encode(self._colors(keyframes, factor), speed)
         if not self._attr_is_on:
             await self._async_set_power(True)
+        await self._async_upload(file)
         self._animation_id = None
         self._attr_is_on = True
         self.async_write_ha_state()

@@ -90,6 +90,7 @@ class SurplifeLight(LightEntity, RestoreEntity):
         self._attr_brightness = 255
         self._attr_hs_color = (0.0, 0.0)
         self._animation_id: str | None = None
+        self._dark = False
 
     @property
     def effect_list(self) -> list[str]:
@@ -122,6 +123,7 @@ class SurplifeLight(LightEntity, RestoreEntity):
             last_state.state in (STATE_ON, STATE_OFF)
         ):
             self._attr_is_on = last_state.state == STATE_ON
+            self._dark = not self._attr_is_on
         if (extra := await self.async_get_last_extra_data()) is not None:
             self._restore(extra.as_dict())
 
@@ -166,6 +168,11 @@ class SurplifeLight(LightEntity, RestoreEntity):
 
     @callback
     def _handle_state(self, state: protocol.DeviceState) -> None:
+        if not state.is_on:
+            self._dark = False
+        elif self._dark:
+            # The strip is powered but dark, which is how this light is off.
+            return
         if state.is_on != self._attr_is_on:
             self._attr_is_on = state.is_on
             self.async_write_ha_state()
@@ -208,19 +215,25 @@ class SurplifeLight(LightEntity, RestoreEntity):
         else:
             file = self._encode(self._colors(animation["keyframes"], factor), animation["speed"])
 
-        # Uploading wakes a switched-off strip with the new colors. The power command would
-        # show the strip's own white first, and a later upload can lose against it.
+        # The power command lights the strip white before any color, so the strip stays powered
+        # and only shows its color: that way a switched-on strip starts with the right color.
         await self._async_play(file)
 
         self._attr_brightness = brightness
         self._attr_hs_color = hs_color
         self._animation_id = animation["id"] if animation is not None else None
+        self._dark = False
         self._attr_is_on = True
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Switch the strip off; it keeps its color or animation."""
-        await self._async_set_power(False)
+        """Switch the strip dark; it keeps its color or animation in Home Assistant."""
+        state = self._data.device.state
+        if state is None or state.is_on:
+            await self._async_upload(
+                self._encode([[bytes(3)] * self._data.segment_count], STATIC_COLOR_SPEED)
+            )
+            self._dark = True
         self._attr_is_on = False
         self.async_write_ha_state()
 
@@ -230,6 +243,7 @@ class SurplifeLight(LightEntity, RestoreEntity):
         file = self._encode(self._colors(keyframes, factor), speed)
         await self._async_play(file)
         self._animation_id = None
+        self._dark = False
         self._attr_is_on = True
         self.async_write_ha_state()
 
@@ -269,8 +283,9 @@ class SurplifeLight(LightEntity, RestoreEntity):
             ) from err
 
     async def _async_play(self, file: bytes) -> None:
+        state = self._data.device.state
         await self._async_upload(file)
-        if self._attr_is_on:
+        if state is not None and state.is_on:
             return
         try:
             state = await self._data.device.query_state()

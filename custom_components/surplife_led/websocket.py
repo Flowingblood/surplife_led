@@ -13,7 +13,7 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from ... import protocol
+from . import protocol
 from .animations import DATA_STORE, AnimationError, validate_keyframes
 from .const import CONF_SEGMENT_COUNT, DEFAULT_SEGMENT_COUNT, DOMAIN
 from .models import SurplifeConfigEntry

@@ -1,6 +1,5 @@
 {
   "name": "Surplife Led",
-  "filename": "surplife_led.js",
   "homeassistant": "2025.10.0",
   "render_readme": true
 }

@@ -24,7 +24,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
-from ... import protocol
+from . import protocol
 from .animations import Animation, fit_keyframes, hex_to_rgb, signal_animations_updated
 from .const import DOMAIN, STATIC_COLOR_SPEED
 from .device import SurplifeError, UploadRejectedError

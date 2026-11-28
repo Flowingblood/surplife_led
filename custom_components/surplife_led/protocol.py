@@ -38,6 +38,8 @@ MIN_PACKET_SIZE = 9
 MAX_FILE_SIZE = 8192
 MAX_KEYFRAMES = 255
 CHUNK_SIZE = 255
+# Picked by eye against a screen with the strip: orange and pink matched best at 4.
+COLOR_GAMMA = 4.0
 
 FILE_TYPE = bytes.fromhex("ec 12")
 HEADER_SIZE = 13
@@ -96,9 +98,20 @@ def _scaled_value(value: float, brightness: float) -> int:
     return max(1, scaled) if value > 0 and brightness > 0 else 0
 
 
+def _corrected_hue_saturation(rgb: Rgb) -> tuple[float, float]:
+    """Hue (0-1) and saturation (0-1) that make the strip show the color of a screen.
+
+    The strip drives its LEDs linearly while screens apply a gamma curve, so the
+    channels are linearized first. Otherwise mixed colors such as orange turn yellowish.
+    """
+    hue, saturation, _ = colorsys.rgb_to_hsv(*((channel / 255) ** COLOR_GAMMA for channel in rgb))
+    return hue, saturation
+
+
 def rgb_to_hsv(rgb: Rgb, brightness: float = 1.0) -> bytes:
     """Device color for an RGB color, with its value scaled by brightness (0-1)."""
-    hue, saturation, value = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))
+    hue, saturation = _corrected_hue_saturation(rgb)
+    value = max(rgb) / 255
     return bytes(
         (
             round(hue * 180) % 180,
@@ -110,13 +123,8 @@ def rgb_to_hsv(rgb: Rgb, brightness: float = 1.0) -> bytes:
 
 def hs_to_hsv(hue: float, saturation: float, brightness: float = 1.0) -> bytes:
     """Device color for a hue (0-360) and saturation (0-100) at a brightness (0-1)."""
-    return bytes(
-        (
-            round(hue / 2) % 180,
-            round(min(max(saturation, 0), 100)),
-            _scaled_value(1.0, brightness),
-        )
-    )
+    rgb = colorsys.hsv_to_rgb(hue % 360 / 360, min(max(saturation, 0), 100) / 100, 1.0)
+    return rgb_to_hsv(tuple(round(channel * 255) for channel in rgb), brightness)
 
 
 def encode_animation(

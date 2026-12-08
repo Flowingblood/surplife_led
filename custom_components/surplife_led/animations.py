@@ -14,12 +14,16 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import protocol
-from .const import DOMAIN
+from .const import DOMAIN, STATIC_COLOR_SPEED
 
 STORAGE_KEY = f"{DOMAIN}.animations"
 STORAGE_VERSION = 1
 MAX_NAME_LENGTH = 50
 OFF_COLOR = "#000000"
+CHRISTMAS_LIGHTS_ID = "default-classic-christmas-lights"
+CHRISTMAS_LIGHTS_NAME = "Classic Christmas Lights"
+CHRISTMAS_LIGHTS_SEGMENT_COUNT = 50
+CHRISTMAS_LIGHTS_COLORS = ("#ff0000", "#00ff00", "#0000ff", "#ffff00")
 
 _COLOR = re.compile(r"#[0-9a-f]{6}")
 
@@ -119,6 +123,27 @@ class AnimationStore:
             (item for item in self.animations(entry_id) if item["name"].casefold() == key),
             None,
         )
+
+    async def async_seed_classic_christmas_lights(self, entry_id: str) -> Animation:
+        """Add the default Christmas effect without replacing existing animations."""
+        if (existing := self.get(entry_id, CHRISTMAS_LIGHTS_ID)) is not None:
+            return existing
+        if (existing := self.find(entry_id, CHRISTMAS_LIGHTS_NAME)) is not None:
+            return existing
+
+        keyframe = [
+            CHRISTMAS_LIGHTS_COLORS[index % len(CHRISTMAS_LIGHTS_COLORS)]
+            for index in range(CHRISTMAS_LIGHTS_SEGMENT_COUNT)
+        ]
+        animation = Animation(
+            id=CHRISTMAS_LIGHTS_ID,
+            name=CHRISTMAS_LIGHTS_NAME,
+            speed=STATIC_COLOR_SPEED,
+            keyframes=validate_keyframes([keyframe], CHRISTMAS_LIGHTS_SEGMENT_COUNT),
+        )
+        self._entries.setdefault(entry_id, {})[animation["id"]] = animation
+        await self._async_write(entry_id)
+        return animation
 
     async def async_save(
         self,

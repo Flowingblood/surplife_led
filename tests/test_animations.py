@@ -1,4 +1,4 @@
-"""Focused tests for the seeded animation, runnable without Home Assistant."""
+"""Focused animation storage and playback tests, runnable without Home Assistant."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _load_animations_module():
 animations = _load_animations_module()
 
 
-class AnimationSeedingTests(unittest.IsolatedAsyncioTestCase):
+class AnimationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.store_patch = patch.object(animations, "Store")
         self.store_factory = self.store_patch.start()
@@ -109,6 +109,30 @@ class AnimationSeedingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(result, animation)
         self.assertEqual(self.animation_store.animations("entry"), [animation])
         self.store_factory.return_value.async_save.assert_awaited_once()
+
+    async def test_saves_dynamic_color_segments(self) -> None:
+        animation = await self.animation_store.async_save(
+            "entry",
+            animation_id=None,
+            name="Dynamic",
+            speed=50,
+            keyframes=[["CURRENT", "#FF0000"]],
+            segment_count=2,
+        )
+
+        self.assertEqual(animation["keyframes"], [["current", "#ff0000"]])
+        self.store_factory.return_value.async_save.assert_awaited_once()
+
+    def test_resolves_dynamic_color_at_playback_and_keeps_fixed_colors(self) -> None:
+        keyframes = [["current", "#ff0000"]]
+        first = animations.keyframes_to_hsv(keyframes, 2, (120, 100), 0.5)
+        second = animations.keyframes_to_hsv(keyframes, 2, (240, 100), 0.5)
+
+        self.assertEqual(first[0][0], animations.protocol.hs_to_hsv(120, 100, 0.5))
+        self.assertEqual(second[0][0], animations.protocol.hs_to_hsv(240, 100, 0.5))
+        self.assertNotEqual(first[0][0], second[0][0])
+        self.assertEqual(first[0][1], animations.protocol.rgb_to_hsv((255, 0, 0), 0.5))
+        self.assertEqual(second[0][1], first[0][1])
 
 
 if __name__ == "__main__":

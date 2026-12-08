@@ -25,7 +25,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
 from . import protocol
-from .animations import Animation, fit_keyframes, hex_to_rgb, signal_animations_updated
+from .animations import Animation, keyframes_to_hsv, signal_animations_updated
 from .const import DOMAIN, STATIC_COLOR_SPEED
 from .device import SurplifeError, UploadRejectedError
 from .models import SurplifeConfigEntry
@@ -213,7 +213,9 @@ class SurplifeLight(LightEntity, RestoreEntity):
             color = protocol.hs_to_hsv(*hs_color, factor)
             file = self._encode([[color] * self._data.segment_count], STATIC_COLOR_SPEED)
         else:
-            file = self._encode(self._colors(animation["keyframes"], factor), animation["speed"])
+            file = self._encode(
+                self._colors(animation["keyframes"], factor, hs_color), animation["speed"]
+            )
 
         # The power command lights the strip white before any color, so the strip stays powered
         # and only shows its color: that way a switched-on strip starts with the right color.
@@ -240,7 +242,7 @@ class SurplifeLight(LightEntity, RestoreEntity):
     async def async_show_preview(self, keyframes: list[list[str]], speed: int) -> None:
         """Play keyframes from the editor at the current brightness."""
         factor = (self._attr_brightness or 255) / 255
-        file = self._encode(self._colors(keyframes, factor), speed)
+        file = self._encode(self._colors(keyframes, factor, self._attr_hs_color), speed)
         await self._async_play(file)
         self._animation_id = None
         self._dark = False
@@ -263,11 +265,10 @@ class SurplifeLight(LightEntity, RestoreEntity):
             )
         return animation
 
-    def _colors(self, keyframes: list[list[str]], factor: float) -> list[list[bytes]]:
-        return [
-            [protocol.rgb_to_hsv(hex_to_rgb(color), factor) for color in colors]
-            for colors in fit_keyframes(keyframes, self._data.segment_count)
-        ]
+    def _colors(
+        self, keyframes: list[list[str]], factor: float, hs_color: tuple[float, float]
+    ) -> list[list[bytes]]:
+        return keyframes_to_hsv(keyframes, self._data.segment_count, hs_color, factor)
 
     def _encode(self, keyframes: list[list[bytes]], speed: int) -> bytes:
         try:

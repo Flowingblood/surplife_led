@@ -20,6 +20,7 @@ STORAGE_KEY = f"{DOMAIN}.animations"
 STORAGE_VERSION = 1
 MAX_NAME_LENGTH = 50
 OFF_COLOR = "#000000"
+CURRENT_COLOR = "current"
 CHRISTMAS_LIGHTS_ID = "default-classic-christmas-lights"
 CHRISTMAS_LIGHTS_NAME = "Classic Christmas Lights"
 CHRISTMAS_LIGHTS_SEGMENT_COUNT = 50
@@ -71,7 +72,7 @@ def validate_keyframes(
                 f"Keyframe {number} has {len(colors)} instead of {segment_count} segments",
             )
         frame = [color.lower() for color in colors]
-        if not all(_COLOR.fullmatch(color) for color in frame):
+        if not all(color == CURRENT_COLOR or _COLOR.fullmatch(color) for color in frame):
             raise AnimationError(
                 "invalid_color", f"Keyframe {number} has a color that is not #rrggbb"
             )
@@ -92,6 +93,25 @@ def fit_keyframes(
 def hex_to_rgb(color: str) -> protocol.Rgb:
     """RGB tuple of a #rrggbb color."""
     return int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16)
+
+
+def keyframes_to_hsv(
+    keyframes: Sequence[Sequence[str]],
+    segment_count: int,
+    hs_color: tuple[float, float],
+    brightness: float,
+) -> list[list[bytes]]:
+    """Resolve dynamic colors against the light color at playback time."""
+    current_color = protocol.hs_to_hsv(*hs_color, brightness)
+    return [
+        [
+            current_color
+            if color == CURRENT_COLOR
+            else protocol.rgb_to_hsv(hex_to_rgb(color), brightness)
+            for color in colors
+        ]
+        for colors in fit_keyframes(keyframes, segment_count)
+    ]
 
 
 class AnimationStore:

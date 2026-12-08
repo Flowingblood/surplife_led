@@ -1,5 +1,6 @@
 const DOMAIN = "surplife_led";
 const OFF = "#000000";
+const CURRENT_COLOR = "current";
 const DEFAULT_SPEED = 50;
 const HISTORY_LIMIT = 50;
 const SWATCHES = [
@@ -13,6 +14,7 @@ const SWATCHES = [
   ["#ff00ff", "Magenta"],
   ["#ffffff", "Weiß"],
   [OFF, "Aus"],
+  [CURRENT_COLOR, "Aktuelle Farbe"],
 ];
 const ERRORS = {
   duplicate_name: "Es gibt schon eine Animation mit diesem Namen.",
@@ -90,6 +92,11 @@ const STYLE = `
   .dirty { color: var(--warning-color, #ffa600); font-size: 13px; }
   .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
   .swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--cell-border); }
+  .swatch.current-color {
+    width: auto; padding: 0 8px; border-radius: 13px;
+    background: repeating-linear-gradient(135deg, var(--primary-color, #03a9f4) 0 4px, var(--card-background-color, #fff) 4px 8px);
+    font-size: 11px;
+  }
   .swatch.selected { border-color: var(--primary-text-color, #212121); box-shadow: 0 0 0 2px var(--card-background-color, #fff) inset; }
   #color { width: 44px; height: 32px; padding: 0; border: none; background: none; cursor: pointer; }
   .tools { display: flex; gap: 6px; }
@@ -100,6 +107,9 @@ const STYLE = `
   }
   .cells { display: grid; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); gap: 2px; touch-action: pan-y pinch-zoom; user-select: none; }
   .cell { height: 28px; border-radius: 3px; border: 1px solid var(--cell-border); cursor: crosshair; }
+  .cell.current-color {
+    background: repeating-linear-gradient(135deg, var(--primary-color, #03a9f4) 0 6px, var(--card-background-color, #fff) 6px 12px);
+  }
   .ruler .cells { overflow: hidden; }
   .ruler .cells span { font-size: 10px; text-align: center; color: var(--secondary-text-color, #727272); white-space: nowrap; }
   .frame-number {
@@ -441,8 +451,14 @@ class SurplifeLedPanel extends HTMLElement {
         const swatch = document.createElement("button");
         swatch.className = "swatch";
         swatch.dataset.color = color;
-        swatch.title = label;
-        swatch.style.background = color;
+        swatch.title =
+          color === CURRENT_COLOR ? "Aktuelle Farbe (Farbe des Lichts beim Start)" : label;
+        if (color === CURRENT_COLOR) {
+          swatch.classList.add("current-color");
+          swatch.textContent = label;
+        } else {
+          swatch.style.background = color;
+        }
         return swatch;
       })
     );
@@ -451,10 +467,17 @@ class SurplifeLedPanel extends HTMLElement {
 
   _setColor(color) {
     this._color = color.toLowerCase();
-    this._$("color").value = this._color;
+    if (this._color !== CURRENT_COLOR) {
+      this._$("color").value = this._color;
+    }
     this.shadowRoot.querySelectorAll(".swatch").forEach((swatch) =>
       swatch.classList.toggle("selected", swatch.dataset.color === this._color)
     );
+  }
+
+  _setCellColor(cell, color) {
+    cell.classList.toggle("current-color", color === CURRENT_COLOR);
+    cell.style.background = color === CURRENT_COLOR ? "" : color;
   }
 
   _setTool(tool) {
@@ -489,8 +512,10 @@ class SurplifeLedPanel extends HTMLElement {
         cell.className = "cell";
         cell.dataset.frame = String(frameIndex);
         cell.dataset.segment = String(segment);
-        cell.style.background = color;
-        cell.title = `Keyframe ${frameIndex + 1}, Segment ${segment + 1}`;
+        this._setCellColor(cell, color);
+        cell.title =
+          `Keyframe ${frameIndex + 1}, Segment ${segment + 1}` +
+          (color === CURRENT_COLOR ? ": Aktuelle Farbe" : "");
         return cell;
       });
       frame.append(this._label(String(frameIndex + 1), frameIndex), this._cells(cells));
@@ -619,7 +644,7 @@ class SurplifeLedPanel extends HTMLElement {
     const segment = Number(cell.dataset.segment);
     if (colors[segment] !== this._color) {
       colors[segment] = this._color;
-      cell.style.background = this._color;
+      this._setCellColor(cell, this._color);
     }
   }
 

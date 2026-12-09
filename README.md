@@ -10,7 +10,7 @@ Jedes Segment, jeder Keyframe, jede Farbe. Lokal, ohne Cloud und ohne App.
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
 [![Bluetooth LE](https://img.shields.io/badge/Bluetooth-LE-0082FC?style=for-the-badge&logo=bluetooth&logoColor=white)](#-voraussetzungen)
-[![Version](https://img.shields.io/badge/Version-1.0.9-FF8A00?style=for-the-badge)](https://github.com/Flowingblood/surplife_led/releases)
+[![Version](https://img.shields.io/badge/Version-1.0.10-FF8A00?style=for-the-badge)](https://github.com/Flowingblood/surplife_led/releases)
 [![100 % lokal](https://img.shields.io/badge/100%25-lokal-2EA043?style=for-the-badge)](#-technische-details)
 
 [![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Flowingblood&repository=surplife_led&category=integration)
@@ -93,8 +93,6 @@ Eine Animation besteht aus mehreren **Keyframes**. Jeder Keyframe legt die Farbe
 | **Keyframe-Nummer** | Wählt einen Keyframe aus. Dann gibt es **Schieben ◀ ▶**, **Nach vorne / hinten**, **Duplizieren** und **Löschen**. |
 | **+ Keyframe** | Hängt eine Kopie des letzten Keyframes an |
 | **↶ Rückgängig** | Macht die letzten Schritte rückgängig |
-
-**Fade-Out Rechts nach Links** wird automatisch als Effekt angelegt. Bei 50 Segmenten startet die Animation mit der aktuellen Lichtfarbe, schaltet im zweiten Keyframe die rechte Hälfte aus und setzt die letzten drei Keyframes komplett auf Schwarz. Sie läuft mit Geschwindigkeit 100; da Effekte in einer Schleife laufen, stoppt sie nicht selbst. Schalte am Ende das Licht manuell aus, um die Animation zu beenden. Die Sequenz hat fünf Keyframes (1.268 Bytes), deutlich unter dem 32-Keyframe-Limit der Kette.
 
 | Aktion | Was passiert |
 |---|---|

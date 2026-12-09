@@ -23,6 +23,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the animation storage and the editor."""
     store = AnimationStore(hass)
     await store.async_load()
+    await store.async_remove_legacy_seeded_fade_outs()
     hass.data[DATA_STORE] = store
     websocket.async_register_commands(hass)
     await panel.async_register_panel(hass)
@@ -35,7 +36,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: SurplifeConfigEntry) -> 
     await panel.async_register_panel(hass)
     store = hass.data[DATA_STORE]
     await store.async_seed_classic_christmas_lights(entry.entry_id)
-    await store.async_seed_fade_out(entry.entry_id)
 
     address: str = entry.data[CONF_ADDRESS]
     ble_device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)

@@ -25,13 +25,8 @@ CHRISTMAS_LIGHTS_ID = "default-classic-christmas-lights"
 CHRISTMAS_LIGHTS_NAME = "Classic Christmas Lights"
 CHRISTMAS_LIGHTS_SEGMENT_COUNT = 50
 CHRISTMAS_LIGHTS_COLORS = ("#ff0000", "#00ff00", "#0000ff", "#ffff00")
-FADE_OUT_ID = "default-fade-out-right-to-left"
-FADE_OUT_NAME = "Fade-Out Rechts nach Links"
-FADE_OUT_SEGMENT_COUNT = 50
-FADE_OUT_BLACK_KEYFRAMES = 3
-FADE_OUT_SPEED = 100
-_LEGACY_FADE_OUT_SEGMENTS_PER_KEYFRAME = (2, 5)
-_LEGACY_FADE_OUT_TRAILING_BLACK_KEYFRAMES = 6
+_LEGACY_SEEDED_FADE_OUT_ID = "default-fade-out-right-to-left"
+_LEGACY_SEEDED_FADE_OUT_NAME = "Fade-Out Rechts nach Links"
 
 _COLOR = re.compile(r"#[0-9a-f]{6}")
 
@@ -121,43 +116,46 @@ def keyframes_to_hsv(
     ]
 
 
-def fade_out_keyframes() -> list[list[str]]:
-    """Fade the right half of the 50-segment strip, with a black loop tail."""
-    midpoint = FADE_OUT_SEGMENT_COUNT // 2
-    frames = [
-        [CURRENT_COLOR] * FADE_OUT_SEGMENT_COUNT,
-        [CURRENT_COLOR] * midpoint + [OFF_COLOR] * (FADE_OUT_SEGMENT_COUNT - midpoint),
-    ]
-    frames.extend(
-        [[OFF_COLOR] * FADE_OUT_SEGMENT_COUNT for _ in range(FADE_OUT_BLACK_KEYFRAMES)]
-    )
-    return validate_keyframes(frames, FADE_OUT_SEGMENT_COUNT)
+def _legacy_seeded_fade_out_animations() -> tuple[Animation, ...]:
+    """Exact built-in Fade-Out records seeded by releases 1.0.7 through 1.0.9."""
+    segment_count = 50
+    speed = 100
+    animations: list[Animation] = []
 
+    for segments_per_keyframe in (2, 5):
+        frames = [[CURRENT_COLOR] * segment_count]
+        current = frames[0]
+        for rightmost in range(segment_count - 1, -1, -segments_per_keyframe):
+            frame = current.copy()
+            for segment in range(
+                rightmost, max(-1, rightmost - segments_per_keyframe), -1
+            ):
+                frame[segment] = OFF_COLOR
+            frames.append(frame)
+            current = frame
+        frames.extend([[OFF_COLOR] * segment_count for _ in range(6)])
+        animations.append(
+            Animation(
+                id=_LEGACY_SEEDED_FADE_OUT_ID,
+                name=_LEGACY_SEEDED_FADE_OUT_NAME,
+                speed=speed,
+                keyframes=frames,
+            )
+        )
 
-def _legacy_fade_out_animation(segments_per_keyframe: int) -> Animation:
-    """Exact Fade-Out seeds shipped before 1.0.9, for safe upgrade migration."""
-    frames = [[CURRENT_COLOR] * FADE_OUT_SEGMENT_COUNT]
-    current = frames[0]
-    for rightmost in range(FADE_OUT_SEGMENT_COUNT - 1, -1, -segments_per_keyframe):
-        frame = current.copy()
-        for segment in range(
-            rightmost, max(-1, rightmost - segments_per_keyframe), -1
-        ):
-            frame[segment] = OFF_COLOR
-        frames.append(frame)
-        current = frame
-    frames.extend(
-        [
-            [OFF_COLOR] * FADE_OUT_SEGMENT_COUNT
-            for _ in range(_LEGACY_FADE_OUT_TRAILING_BLACK_KEYFRAMES)
-        ]
+    animations.append(
+        Animation(
+            id=_LEGACY_SEEDED_FADE_OUT_ID,
+            name=_LEGACY_SEEDED_FADE_OUT_NAME,
+            speed=speed,
+            keyframes=[
+                [CURRENT_COLOR] * segment_count,
+                [CURRENT_COLOR] * 25 + [OFF_COLOR] * 25,
+                *[[OFF_COLOR] * segment_count for _ in range(3)],
+            ],
+        )
     )
-    return Animation(
-        id=FADE_OUT_ID,
-        name=FADE_OUT_NAME,
-        speed=FADE_OUT_SPEED,
-        keyframes=validate_keyframes(frames, FADE_OUT_SEGMENT_COUNT),
-    )
+    return tuple(animations)
 
 
 class AnimationStore:
@@ -211,36 +209,17 @@ class AnimationStore:
         await self._async_write(entry_id)
         return animation
 
-    async def async_seed_fade_out(self, entry_id: str) -> Animation:
-        """Add or safely upgrade the built-in fade effect."""
-        existing = self.get(entry_id, FADE_OUT_ID)
-        if existing is not None:
-            if any(
-                existing == _legacy_fade_out_animation(step)
-                for step in _LEGACY_FADE_OUT_SEGMENTS_PER_KEYFRAME
-            ):
-                animation = Animation(
-                    id=FADE_OUT_ID,
-                    name=FADE_OUT_NAME,
-                    speed=FADE_OUT_SPEED,
-                    keyframes=fade_out_keyframes(),
-                )
-                self._entries[entry_id][FADE_OUT_ID] = animation
-                await self._async_write(entry_id)
-                return animation
-            return existing
-        if (existing := self.find(entry_id, FADE_OUT_NAME)) is not None:
-            return existing
-
-        animation = Animation(
-            id=FADE_OUT_ID,
-            name=FADE_OUT_NAME,
-            speed=FADE_OUT_SPEED,
-            keyframes=fade_out_keyframes(),
-        )
-        self._entries.setdefault(entry_id, {})[animation["id"]] = animation
-        await self._async_write(entry_id)
-        return animation
+    async def async_remove_legacy_seeded_fade_outs(self) -> None:
+        """Remove only exact built-in Fade-Out records from storage."""
+        legacy_animations = _legacy_seeded_fade_out_animations()
+        changed = False
+        for entry_animations in self._entries.values():
+            animation = entry_animations.get(_LEGACY_SEEDED_FADE_OUT_ID)
+            if animation is not None and animation in legacy_animations:
+                del entry_animations[_LEGACY_SEEDED_FADE_OUT_ID]
+                changed = True
+        if changed:
+            await self._store.async_save({"entries": self._entries})
 
     async def async_save(
         self,

@@ -113,81 +113,83 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.animation_store.animations("entry"), [animation])
         self.store_factory.return_value.async_save.assert_awaited_once()
 
-    async def test_seeds_right_to_left_fade_with_black_loop_tail(self) -> None:
-        animation = await self.animation_store.async_seed_fade_out("entry")
-        repeated = await self.animation_store.async_seed_fade_out("entry")
+    async def test_removes_only_exact_legacy_seeded_fade_outs(self) -> None:
+        legacy_animations = animations._legacy_seeded_fade_out_animations()
+        self.assertEqual(
+            [len(animation["keyframes"]) for animation in legacy_animations],
+            [32, 17, 5],
+        )
+        for index, animation in enumerate(legacy_animations):
+            user_animation = {
+                "id": f"user-animation-{index}",
+                "name": "User effect",
+                "speed": 42,
+                "keyframes": [["#abcdef"]],
+            }
+            self.animation_store._entries[f"entry-{index}"] = {
+                animation["id"]: animation,
+                user_animation["id"]: user_animation,
+            }
 
-        self.assertIs(repeated, animation)
-        self.assertEqual(animation["name"], "Fade-Out Rechts nach Links")
-        self.assertEqual(animation["speed"], 100)
-        self.assertEqual(len(animation["keyframes"]), 5)
-        self.assertEqual(
-            animation["keyframes"][0],
-            ["current"] * animations.FADE_OUT_SEGMENT_COUNT,
-        )
-        self.assertEqual(
-            animation["keyframes"][1],
-            ["current"] * 25 + [animations.OFF_COLOR] * 25,
-        )
-        self.assertTrue(
-            all(
-                frame == [animations.OFF_COLOR] * 50
-                for frame in animation["keyframes"][-3:]
+        customized_builtin = {
+            **legacy_animations[0],
+            "keyframes": [frame.copy() for frame in legacy_animations[0]["keyframes"]],
+        }
+        customized_builtin["keyframes"][0][0] = "#123456"
+        self.animation_store._entries["customized-entry"] = {
+            customized_builtin["id"]: customized_builtin
+        }
+        same_name_user_animation = {
+            "id": "user-fade-out",
+            "name": "Fade-Out Rechts nach Links",
+            "speed": 50,
+            "keyframes": [["#123456"]],
+        }
+        self.animation_store._entries["named-entry"] = {
+            same_name_user_animation["id"]: same_name_user_animation
+        }
+
+        await self.animation_store.async_remove_legacy_seeded_fade_outs()
+
+        for index in range(len(legacy_animations)):
+            self.assertEqual(
+                self.animation_store.animations(f"entry-{index}"),
+                [
+                    {
+                        "id": f"user-animation-{index}",
+                        "name": "User effect",
+                        "speed": 42,
+                        "keyframes": [["#abcdef"]],
+                    }
+                ],
             )
+        self.assertIs(
+            self.animation_store.get("customized-entry", customized_builtin["id"]),
+            customized_builtin,
         )
-        self.assertLessEqual(
-            len(animation["keyframes"]),
-            animations.protocol.max_keyframes(50),
+        self.assertIs(
+            self.animation_store.get("named-entry", same_name_user_animation["id"]),
+            same_name_user_animation,
         )
-        device_keyframes = animations.keyframes_to_hsv(
-            animation["keyframes"], 50, (240, 100), 1.0
+        self.store_factory.return_value.async_save.assert_awaited_once_with(
+            {"entries": self.animation_store._entries}
         )
-        file = animations.protocol.encode_animation(device_keyframes, animation["speed"])
-        upload_chunks = [
-            message
-            for message in animations.protocol.build_upload_messages(file)
-            if message[:2] == animations.protocol.UPLOAD_CHUNK
+
+    async def test_does_not_rewrite_storage_without_an_exact_legacy_fade_out(self) -> None:
+        customized = animations._legacy_seeded_fade_out_animations()[0].copy()
+        customized["keyframes"] = [
+            frame.copy() for frame in customized["keyframes"]
         ]
-        self.assertEqual(len(file), 1268)
-        self.assertEqual(len(upload_chunks), 5)
-        full_file_size = animations.protocol.HEADER_SIZE + (
-            animations.protocol.max_keyframes(50)
-            * animations.protocol.keyframe_size(50)
-        )
-        full_upload_chunks = (
-            full_file_size + animations.protocol.CHUNK_SIZE - 1
-        ) // animations.protocol.CHUNK_SIZE
-        self.assertEqual(full_upload_chunks, 32)
-        self.assertLess(len(upload_chunks), full_upload_chunks)
-        self.assertEqual(len(self.animation_store.animations("entry")), 1)
-        self.store_factory.return_value.async_save.assert_awaited_once()
-
-    async def test_migrates_exact_legacy_fade_without_overwriting_custom_edits(self) -> None:
-        for segments_per_keyframe in (2, 5):
-            with self.subTest(segments_per_keyframe=segments_per_keyframe):
-                old_animation = animations._legacy_fade_out_animation(
-                    segments_per_keyframe
-                )
-                self.animation_store._entries["entry"] = {
-                    old_animation["id"]: old_animation
-                }
-
-                migrated = await self.animation_store.async_seed_fade_out("entry")
-
-                self.assertEqual(migrated["keyframes"], animations.fade_out_keyframes())
-                self.assertEqual(len(migrated["keyframes"]), 5)
-                self.store_factory.return_value.async_save.assert_awaited_once()
-                self.store_factory.return_value.async_save.reset_mock()
-                self.animation_store._entries.clear()
-
-        customized = animations._legacy_fade_out_animation(5)
         customized["keyframes"][0][0] = "#123456"
-        self.animation_store._entries["entry"] = {customized["id"]: customized}
+        self.animation_store._entries["entry"] = {
+            customized["id"]: customized
+        }
 
-        result = await self.animation_store.async_seed_fade_out("entry")
+        await self.animation_store.async_remove_legacy_seeded_fade_outs()
 
-        self.assertIs(result, customized)
-        self.assertEqual(result["keyframes"][0][0], "#123456")
+        self.assertIs(
+            self.animation_store.get("entry", customized["id"]), customized
+        )
         self.store_factory.return_value.async_save.assert_not_awaited()
 
     async def test_cold_start_queries_then_powers_on_and_uploads_once(self) -> None:
@@ -235,31 +237,6 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(events, ["power", ("upload", b"fade")])
-
-    async def test_preserves_an_existing_animation_named_fade_out(self) -> None:
-        existing = {
-            "id": "user-fade",
-            "name": "fade-out rechts nach links",
-            "speed": 42,
-            "keyframes": [["#abcdef"]],
-        }
-        self.animation_store._entries["entry"] = {existing["id"]: existing}
-
-        result = await self.animation_store.async_seed_fade_out("entry")
-
-        self.assertIs(result, existing)
-        self.assertEqual(self.animation_store.animations("entry"), [existing])
-        self.store_factory.return_value.async_save.assert_not_awaited()
-
-    async def test_does_not_duplicate_a_renamed_fade_out(self) -> None:
-        animation = await self.animation_store.async_seed_fade_out("entry")
-        animation["name"] = "My Fade"
-
-        result = await self.animation_store.async_seed_fade_out("entry")
-
-        self.assertIs(result, animation)
-        self.assertEqual(self.animation_store.animations("entry"), [animation])
-        self.store_factory.return_value.async_save.assert_awaited_once()
 
     async def test_saves_dynamic_color_segments(self) -> None:
         animation = await self.animation_store.async_save(

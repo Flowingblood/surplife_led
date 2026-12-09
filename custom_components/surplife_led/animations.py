@@ -28,9 +28,10 @@ CHRISTMAS_LIGHTS_COLORS = ("#ff0000", "#00ff00", "#0000ff", "#ffff00")
 FADE_OUT_ID = "default-fade-out-right-to-left"
 FADE_OUT_NAME = "Fade-Out Rechts nach Links"
 FADE_OUT_SEGMENT_COUNT = 50
-FADE_OUT_SEGMENTS_PER_KEYFRAME = 5
-FADE_OUT_TRAILING_BLACK_KEYFRAMES = 6
+FADE_OUT_BLACK_KEYFRAMES = 3
 FADE_OUT_SPEED = 100
+_LEGACY_FADE_OUT_SEGMENTS_PER_KEYFRAME = (2, 5)
+_LEGACY_FADE_OUT_TRAILING_BLACK_KEYFRAMES = 6
 
 _COLOR = re.compile(r"#[0-9a-f]{6}")
 
@@ -121,15 +122,26 @@ def keyframes_to_hsv(
 
 
 def fade_out_keyframes() -> list[list[str]]:
-    """Fade 50 segments from right to left, leaving a black loop tail."""
+    """Fade the right half of the 50-segment strip, with a black loop tail."""
+    midpoint = FADE_OUT_SEGMENT_COUNT // 2
+    frames = [
+        [CURRENT_COLOR] * FADE_OUT_SEGMENT_COUNT,
+        [CURRENT_COLOR] * midpoint + [OFF_COLOR] * (FADE_OUT_SEGMENT_COUNT - midpoint),
+    ]
+    frames.extend(
+        [[OFF_COLOR] * FADE_OUT_SEGMENT_COUNT for _ in range(FADE_OUT_BLACK_KEYFRAMES)]
+    )
+    return validate_keyframes(frames, FADE_OUT_SEGMENT_COUNT)
+
+
+def _legacy_fade_out_animation(segments_per_keyframe: int) -> Animation:
+    """Exact Fade-Out seeds shipped before 1.0.9, for safe upgrade migration."""
     frames = [[CURRENT_COLOR] * FADE_OUT_SEGMENT_COUNT]
     current = frames[0]
-    for rightmost in range(
-        FADE_OUT_SEGMENT_COUNT - 1, -1, -FADE_OUT_SEGMENTS_PER_KEYFRAME
-    ):
+    for rightmost in range(FADE_OUT_SEGMENT_COUNT - 1, -1, -segments_per_keyframe):
         frame = current.copy()
         for segment in range(
-            rightmost, max(-1, rightmost - FADE_OUT_SEGMENTS_PER_KEYFRAME), -1
+            rightmost, max(-1, rightmost - segments_per_keyframe), -1
         ):
             frame[segment] = OFF_COLOR
         frames.append(frame)
@@ -137,10 +149,15 @@ def fade_out_keyframes() -> list[list[str]]:
     frames.extend(
         [
             [OFF_COLOR] * FADE_OUT_SEGMENT_COUNT
-            for _ in range(FADE_OUT_TRAILING_BLACK_KEYFRAMES)
+            for _ in range(_LEGACY_FADE_OUT_TRAILING_BLACK_KEYFRAMES)
         ]
     )
-    return validate_keyframes(frames, FADE_OUT_SEGMENT_COUNT)
+    return Animation(
+        id=FADE_OUT_ID,
+        name=FADE_OUT_NAME,
+        speed=FADE_OUT_SPEED,
+        keyframes=validate_keyframes(frames, FADE_OUT_SEGMENT_COUNT),
+    )
 
 
 class AnimationStore:
@@ -195,8 +212,22 @@ class AnimationStore:
         return animation
 
     async def async_seed_fade_out(self, entry_id: str) -> Animation:
-        """Add the right-to-left fade effect without replacing user animations."""
-        if (existing := self.get(entry_id, FADE_OUT_ID)) is not None:
+        """Add or safely upgrade the built-in fade effect."""
+        existing = self.get(entry_id, FADE_OUT_ID)
+        if existing is not None:
+            if any(
+                existing == _legacy_fade_out_animation(step)
+                for step in _LEGACY_FADE_OUT_SEGMENTS_PER_KEYFRAME
+            ):
+                animation = Animation(
+                    id=FADE_OUT_ID,
+                    name=FADE_OUT_NAME,
+                    speed=FADE_OUT_SPEED,
+                    keyframes=fade_out_keyframes(),
+                )
+                self._entries[entry_id][FADE_OUT_ID] = animation
+                await self._async_write(entry_id)
+                return animation
             return existing
         if (existing := self.find(entry_id, FADE_OUT_NAME)) is not None:
             return existing

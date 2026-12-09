@@ -120,24 +120,19 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(repeated, animation)
         self.assertEqual(animation["name"], "Fade-Out Rechts nach Links")
         self.assertEqual(animation["speed"], 100)
-        self.assertEqual(len(animation["keyframes"]), 17)
+        self.assertEqual(len(animation["keyframes"]), 5)
         self.assertEqual(
             animation["keyframes"][0],
             ["current"] * animations.FADE_OUT_SEGMENT_COUNT,
         )
-        for step, frame in enumerate(animation["keyframes"][1:11], start=1):
-            self.assertEqual(
-                [
-                    index
-                    for index, color in enumerate(frame)
-                    if color == animations.OFF_COLOR
-                ],
-                list(range(50 - step * 5, 50)),
-            )
+        self.assertEqual(
+            animation["keyframes"][1],
+            ["current"] * 25 + [animations.OFF_COLOR] * 25,
+        )
         self.assertTrue(
             all(
                 frame == [animations.OFF_COLOR] * 50
-                for frame in animation["keyframes"][-7:]
+                for frame in animation["keyframes"][-3:]
             )
         )
         self.assertLessEqual(
@@ -153,8 +148,8 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
             for message in animations.protocol.build_upload_messages(file)
             if message[:2] == animations.protocol.UPLOAD_CHUNK
         ]
-        self.assertEqual(len(file), 4280)
-        self.assertEqual(len(upload_chunks), 17)
+        self.assertEqual(len(file), 1268)
+        self.assertEqual(len(upload_chunks), 5)
         full_file_size = animations.protocol.HEADER_SIZE + (
             animations.protocol.max_keyframes(50)
             * animations.protocol.keyframe_size(50)
@@ -166,6 +161,34 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(len(upload_chunks), full_upload_chunks)
         self.assertEqual(len(self.animation_store.animations("entry")), 1)
         self.store_factory.return_value.async_save.assert_awaited_once()
+
+    async def test_migrates_exact_legacy_fade_without_overwriting_custom_edits(self) -> None:
+        for segments_per_keyframe in (2, 5):
+            with self.subTest(segments_per_keyframe=segments_per_keyframe):
+                old_animation = animations._legacy_fade_out_animation(
+                    segments_per_keyframe
+                )
+                self.animation_store._entries["entry"] = {
+                    old_animation["id"]: old_animation
+                }
+
+                migrated = await self.animation_store.async_seed_fade_out("entry")
+
+                self.assertEqual(migrated["keyframes"], animations.fade_out_keyframes())
+                self.assertEqual(len(migrated["keyframes"]), 5)
+                self.store_factory.return_value.async_save.assert_awaited_once()
+                self.store_factory.return_value.async_save.reset_mock()
+                self.animation_store._entries.clear()
+
+        customized = animations._legacy_fade_out_animation(5)
+        customized["keyframes"][0][0] = "#123456"
+        self.animation_store._entries["entry"] = {customized["id"]: customized}
+
+        result = await self.animation_store.async_seed_fade_out("entry")
+
+        self.assertIs(result, customized)
+        self.assertEqual(result["keyframes"][0][0], "#123456")
+        self.store_factory.return_value.async_save.assert_not_awaited()
 
     async def test_cold_start_queries_then_powers_on_and_uploads_once(self) -> None:
         events = []

@@ -29,6 +29,7 @@ from .animations import Animation, keyframes_to_hsv, signal_animations_updated
 from .const import DOMAIN, STATIC_COLOR_SPEED
 from .device import SurplifeError, UploadRejectedError
 from .models import SurplifeConfigEntry
+from .playback import async_upload_for_playback
 
 if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -284,18 +285,23 @@ class SurplifeLight(LightEntity, RestoreEntity):
             ) from err
 
     async def _async_play(self, file: bytes) -> None:
-        state = self._data.device.state
-        await self._async_upload(file)
-        if state is not None and state.is_on:
-            return
-        try:
-            state = await self._data.device.query_state()
-        except SurplifeError:
-            return
-        if not state.is_on:
-            # Only the power command wakes the strip; it drops the color, so send it again.
+        async def _query_is_on() -> bool | None:
+            try:
+                return (await self._data.device.query_state()).is_on
+            except SurplifeError:
+                return None
+
+        async def _set_power_on() -> None:
             await self._async_set_power(True)
-            await self._async_upload(file)
+
+        state = self._data.device.state
+        await async_upload_for_playback(
+            file,
+            state_is_on=state.is_on if state is not None else None,
+            query_is_on=_query_is_on,
+            set_power_on=_set_power_on,
+            upload=self._async_upload,
+        )
 
     async def _async_upload(self, file: bytes) -> None:
         try:

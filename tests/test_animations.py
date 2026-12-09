@@ -53,10 +53,13 @@ def _load_animations_module():
         "homeassistant.util.hass_dict": hass_dict,
     }
     with patch.dict(sys.modules, stubs):
-        return importlib.import_module("custom_components.surplife_led.animations")
+        return (
+            importlib.import_module("custom_components.surplife_led.animations"),
+            importlib.import_module("custom_components.surplife_led.playback"),
+        )
 
 
-animations = _load_animations_module()
+animations, playback = _load_animations_module()
 
 
 class AnimationTests(unittest.IsolatedAsyncioTestCase):
@@ -117,19 +120,19 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(repeated, animation)
         self.assertEqual(animation["name"], "Fade-Out Rechts nach Links")
         self.assertEqual(animation["speed"], 100)
-        self.assertEqual(len(animation["keyframes"]), 32)
+        self.assertEqual(len(animation["keyframes"]), 17)
         self.assertEqual(
             animation["keyframes"][0],
             ["current"] * animations.FADE_OUT_SEGMENT_COUNT,
         )
-        for step, frame in enumerate(animation["keyframes"][1:26], start=1):
+        for step, frame in enumerate(animation["keyframes"][1:11], start=1):
             self.assertEqual(
                 [
                     index
                     for index, color in enumerate(frame)
                     if color == animations.OFF_COLOR
                 ],
-                list(range(50 - step * 2, 50)),
+                list(range(50 - step * 5, 50)),
             )
         self.assertTrue(
             all(
@@ -141,8 +144,74 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
             len(animation["keyframes"]),
             animations.protocol.max_keyframes(50),
         )
+        device_keyframes = animations.keyframes_to_hsv(
+            animation["keyframes"], 50, (240, 100), 1.0
+        )
+        file = animations.protocol.encode_animation(device_keyframes, animation["speed"])
+        upload_chunks = [
+            message
+            for message in animations.protocol.build_upload_messages(file)
+            if message[:2] == animations.protocol.UPLOAD_CHUNK
+        ]
+        self.assertEqual(len(file), 4280)
+        self.assertEqual(len(upload_chunks), 17)
+        full_file_size = animations.protocol.HEADER_SIZE + (
+            animations.protocol.max_keyframes(50)
+            * animations.protocol.keyframe_size(50)
+        )
+        full_upload_chunks = (
+            full_file_size + animations.protocol.CHUNK_SIZE - 1
+        ) // animations.protocol.CHUNK_SIZE
+        self.assertEqual(full_upload_chunks, 32)
+        self.assertLess(len(upload_chunks), full_upload_chunks)
         self.assertEqual(len(self.animation_store.animations("entry")), 1)
         self.store_factory.return_value.async_save.assert_awaited_once()
+
+    async def test_cold_start_queries_then_powers_on_and_uploads_once(self) -> None:
+        events = []
+
+        async def query_is_on() -> bool:
+            events.append("query")
+            return False
+
+        async def set_power_on() -> None:
+            events.append("power")
+
+        async def upload(animation: bytes) -> None:
+            events.append(("upload", animation))
+
+        await playback.async_upload_for_playback(
+            b"fade",
+            state_is_on=None,
+            query_is_on=query_is_on,
+            set_power_on=set_power_on,
+            upload=upload,
+        )
+
+        self.assertEqual(events, ["query", "power", ("upload", b"fade")])
+
+    async def test_known_off_state_powers_on_before_single_upload(self) -> None:
+        events = []
+
+        async def query_is_on() -> bool:
+            events.append("query")
+            return False
+
+        async def set_power_on() -> None:
+            events.append("power")
+
+        async def upload(animation: bytes) -> None:
+            events.append(("upload", animation))
+
+        await playback.async_upload_for_playback(
+            b"fade",
+            state_is_on=False,
+            query_is_on=query_is_on,
+            set_power_on=set_power_on,
+            upload=upload,
+        )
+
+        self.assertEqual(events, ["power", ("upload", b"fade")])
 
     async def test_preserves_an_existing_animation_named_fade_out(self) -> None:
         existing = {

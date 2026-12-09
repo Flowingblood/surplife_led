@@ -10,7 +10,7 @@ Jedes Segment, jeder Keyframe, jede Farbe. Lokal, ohne Cloud und ohne App.
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
 [![Bluetooth LE](https://img.shields.io/badge/Bluetooth-LE-0082FC?style=for-the-badge&logo=bluetooth&logoColor=white)](#-voraussetzungen)
-[![Version](https://img.shields.io/badge/Version-1.0.7-FF8A00?style=for-the-badge)](https://github.com/Flowingblood/surplife_led/releases)
+[![Version](https://img.shields.io/badge/Version-1.0.8-FF8A00?style=for-the-badge)](https://github.com/Flowingblood/surplife_led/releases)
 [![100 % lokal](https://img.shields.io/badge/100%25-lokal-2EA043?style=for-the-badge)](#-technische-details)
 
 [![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Flowingblood&repository=surplife_led&category=integration)
@@ -94,7 +94,7 @@ Eine Animation besteht aus mehreren **Keyframes**. Jeder Keyframe legt die Farbe
 | **+ Keyframe** | Hängt eine Kopie des letzten Keyframes an |
 | **↶ Rückgängig** | Macht die letzten Schritte rückgängig |
 
-**Fade-Out Rechts nach Links** wird automatisch als Effekt angelegt. Bei 50 Segmenten schaltet die Animation zwei Segmente pro Schritt von rechts nach links aus, startet dabei mit der aktuellen Lichtfarbe und läuft mit Geschwindigkeit 100. Sie hält sieben Keyframes lang schwarz; da Effekte in einer Schleife laufen, stoppt sie nicht selbst. Schalte am Ende das Licht manuell aus, um die Animation zu beenden. Das ist auf 32 Keyframes begrenzt, dem Speicherlimit der Kette bei 50 Segmenten.
+**Fade-Out Rechts nach Links** wird automatisch als Effekt angelegt. Bei 50 Segmenten schaltet die Animation fünf Segmente pro Schritt von rechts nach links aus, startet dabei mit der aktuellen Lichtfarbe und läuft mit Geschwindigkeit 100. Sie hält sieben Keyframes lang schwarz; da Effekte in einer Schleife laufen, stoppt sie nicht selbst. Schalte am Ende das Licht manuell aus, um die Animation zu beenden. Die kompakte Sequenz nutzt 17 Keyframes (etwa 4,3 KB statt des 32-Keyframe-Limits von 8 KB), damit der Start schneller erfolgt.
 
 | Aktion | Was passiert |
 |---|---|

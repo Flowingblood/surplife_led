@@ -33,7 +33,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SurplifeConfigEntry) -> 
     """Set up a strip."""
     # The editor also works while the strip is out of range.
     await panel.async_register_panel(hass)
-    await hass.data[DATA_STORE].async_seed_classic_christmas_lights(entry.entry_id)
+    store = hass.data[DATA_STORE]
+    await store.async_seed_classic_christmas_lights(entry.entry_id)
+    await store.async_seed_fade_out(entry.entry_id)
 
     address: str = entry.data[CONF_ADDRESS]
     ble_device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)

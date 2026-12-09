@@ -110,6 +110,65 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.animation_store.animations("entry"), [animation])
         self.store_factory.return_value.async_save.assert_awaited_once()
 
+    async def test_seeds_right_to_left_fade_with_black_loop_tail(self) -> None:
+        animation = await self.animation_store.async_seed_fade_out("entry")
+        repeated = await self.animation_store.async_seed_fade_out("entry")
+
+        self.assertIs(repeated, animation)
+        self.assertEqual(animation["name"], "Fade-Out Rechts nach Links")
+        self.assertEqual(animation["speed"], 100)
+        self.assertEqual(len(animation["keyframes"]), 32)
+        self.assertEqual(
+            animation["keyframes"][0],
+            ["current"] * animations.FADE_OUT_SEGMENT_COUNT,
+        )
+        for step, frame in enumerate(animation["keyframes"][1:26], start=1):
+            self.assertEqual(
+                [
+                    index
+                    for index, color in enumerate(frame)
+                    if color == animations.OFF_COLOR
+                ],
+                list(range(50 - step * 2, 50)),
+            )
+        self.assertTrue(
+            all(
+                frame == [animations.OFF_COLOR] * 50
+                for frame in animation["keyframes"][-7:]
+            )
+        )
+        self.assertLessEqual(
+            len(animation["keyframes"]),
+            animations.protocol.max_keyframes(50),
+        )
+        self.assertEqual(len(self.animation_store.animations("entry")), 1)
+        self.store_factory.return_value.async_save.assert_awaited_once()
+
+    async def test_preserves_an_existing_animation_named_fade_out(self) -> None:
+        existing = {
+            "id": "user-fade",
+            "name": "fade-out rechts nach links",
+            "speed": 42,
+            "keyframes": [["#abcdef"]],
+        }
+        self.animation_store._entries["entry"] = {existing["id"]: existing}
+
+        result = await self.animation_store.async_seed_fade_out("entry")
+
+        self.assertIs(result, existing)
+        self.assertEqual(self.animation_store.animations("entry"), [existing])
+        self.store_factory.return_value.async_save.assert_not_awaited()
+
+    async def test_does_not_duplicate_a_renamed_fade_out(self) -> None:
+        animation = await self.animation_store.async_seed_fade_out("entry")
+        animation["name"] = "My Fade"
+
+        result = await self.animation_store.async_seed_fade_out("entry")
+
+        self.assertIs(result, animation)
+        self.assertEqual(self.animation_store.animations("entry"), [animation])
+        self.store_factory.return_value.async_save.assert_awaited_once()
+
     async def test_saves_dynamic_color_segments(self) -> None:
         animation = await self.animation_store.async_save(
             "entry",

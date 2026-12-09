@@ -134,6 +134,31 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first[0][1], animations.protocol.rgb_to_hsv((255, 0, 0), 0.5))
         self.assertEqual(second[0][1], first[0][1])
 
+    async def test_saved_dynamic_color_uses_each_playback_color_without_baking_it(self) -> None:
+        animation = await self.animation_store.async_save(
+            "entry",
+            animation_id=None,
+            name="Dynamic",
+            speed=50,
+            keyframes=[["current", "#ff0000"]],
+            segment_count=2,
+        )
+
+        blue_playback = animations.keyframes_to_hsv(
+            animation["keyframes"], 2, (240, 100), 1.0
+        )
+        green_playback = animations.keyframes_to_hsv(
+            animation["keyframes"], 2, (120, 100), 1.0
+        )
+
+        stored = self.animation_store.get("entry", animation["id"])
+        self.assertIsNotNone(stored)
+        self.assertEqual(stored["keyframes"][0][0], "current")
+        self.assertEqual(blue_playback[0][0], animations.protocol.hs_to_hsv(240, 100))
+        self.assertEqual(green_playback[0][0], animations.protocol.hs_to_hsv(120, 100))
+        self.assertNotEqual(blue_playback[0][0], green_playback[0][0])
+        self.assertEqual(blue_playback[0][1], green_playback[0][1])
+
 
 if __name__ == "__main__":
     unittest.main()

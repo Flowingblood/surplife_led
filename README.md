@@ -10,7 +10,7 @@ Jedes Segment, jeder Keyframe, jede Farbe. Lokal, ohne Cloud und ohne App.
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
 [![Bluetooth LE](https://img.shields.io/badge/Bluetooth-LE-0082FC?style=for-the-badge&logo=bluetooth&logoColor=white)](#-voraussetzungen)
-[![Version](https://img.shields.io/badge/Version-1.0.5-FF8A00?style=for-the-badge)](https://github.com/Flowingblood/surplife_led/releases)
+[![Version](https://img.shields.io/badge/Version-1.0.6-FF8A00?style=for-the-badge)](https://github.com/Flowingblood/surplife_led/releases)
 [![100 % lokal](https://img.shields.io/badge/100%25-lokal-2EA043?style=for-the-badge)](#-technische-details)
 
 [![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Flowingblood&repository=surplife_led&category=integration)
@@ -89,6 +89,7 @@ Eine Animation besteht aus mehreren **Keyframes**. Jeder Keyframe legt die Farbe
 | **Füllen** | Klick färbt den ganzen Keyframe |
 | **Pipette** | Übernimmt die Farbe eines Segments |
 | **Farbpalette** | Schnellfarben oder beliebige Farbe über das Farbfeld. **Aus** schaltet ein Segment ab. Dunklere Farben leuchten schwächer. |
+| **Aktuelle Farbe** | Segmente mit diesem Eintrag übernehmen beim Start der Animation die aktuelle Lichtfarbe. Der dynamische Eintrag bleibt in den gespeicherten Keyframes erhalten. |
 | **Keyframe-Nummer** | Wählt einen Keyframe aus. Dann gibt es **Schieben ◀ ▶**, **Nach vorne / hinten**, **Duplizieren** und **Löschen**. |
 | **+ Keyframe** | Hängt eine Kopie des letzten Keyframes an |
 | **↶ Rückgängig** | Macht die letzten Schritte rückgängig |

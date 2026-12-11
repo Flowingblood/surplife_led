@@ -78,12 +78,15 @@ Danach gibt es ein neues Licht, z. B. `light.iotbtc9d`, und in der Seitenleiste 
 Die Segmentanzahl kannst du jederzeit unter **Konfigurieren** ändern.
 
 Die Vorlage **Sanfte Weihnachtssterne** erscheint im Editor und als Lichteffekt.
-Einzelne warmweiße Sterne leuchten langsam auf und verblassen versetzt; Farbe,
-Geschwindigkeit und Keyframes lassen sich im Editor anpassen. Die Vorlage wird
-für die beim ersten Anlegen eingestellte Segmentzahl erstellt und danach nicht
-automatisch überschrieben. Nach einer Vergrößerung der Segmentzahl müssen
-gegebenenfalls im Editor Keyframes entfernt werden, damit die Animation wieder
-in den Speicher der Kette passt.
+Über einem konstant warm leuchtenden Grundton werden einzelne Segmente langsam
+heller und dunkler. Farbe, Geschwindigkeit und Keyframes lassen sich im Editor
+anpassen. Eine unveränderte Standardvorlage wird beim Ändern der Segmentzahl
+angepasst; eigene Bearbeitungen bleiben erhalten. Bei sehr langen Ketten stehen
+weniger Keyframes und damit weniger Zwischenstufen zur Verfügung. Nach einem
+Update die Vorlage erneut als Effekt starten, damit die Kette sie übernimmt.
+Die Integration überträgt die Keyframes an die Kette; die tatsächliche Dauer
+und Art der Übergänge werden von der Geräte-Firmware bestimmt und sind nicht
+durch eine Software-Vorschau verifiziert.
 
 ---
 

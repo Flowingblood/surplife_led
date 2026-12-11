@@ -14,7 +14,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from . import protocol
-from .const import DOMAIN, STATIC_COLOR_SPEED
+from .const import DOMAIN, MAX_SEGMENT_COUNT, STATIC_COLOR_SPEED
 
 STORAGE_KEY = f"{DOMAIN}.animations"
 STORAGE_VERSION = 1
@@ -161,6 +161,63 @@ def _legacy_seeded_fade_out_animations() -> tuple[Animation, ...]:
     return tuple(animations)
 
 
+def _legacy_christmas_stars(segment_count: int) -> Animation:
+    """Reconstruct the exact default shipped in 1.0.11."""
+    frame_count = min(16, protocol.max_keyframes(segment_count))
+    palette = ((96, 65, 34), (96, 80, 57))
+    frames = []
+    for frame_index in range(frame_count):
+        frame = []
+        for segment in range(segment_count):
+            if segment % 5:
+                frame.append(OFF_COLOR)
+                continue
+            star = segment // 5
+            phase = (frame_index + star * (frame_count // 3)) % frame_count
+            level = min(phase, frame_count - phase) / (frame_count // 2)
+            rgb = palette[star % len(palette)]
+            frame.append("#" + "".join(f"{round(channel * level):02x}" for channel in rgb))
+        frames.append(frame)
+    return Animation(
+        id=CHRISTMAS_STARS_ID,
+        name=CHRISTMAS_STARS_NAME,
+        speed=1,
+        keyframes=frames,
+    )
+
+
+def _gentle_christmas_stars(segment_count: int) -> Animation:
+    """Make isolated stars brighten over a constant warm background."""
+    limit = min(16, protocol.max_keyframes(segment_count))
+    star_count = 2 if segment_count > 1 and limit >= 8 else 1
+    frames_per_star = limit // star_count
+    base = (80, 51, 24)
+    peak = (194, 124, 58)
+    base_color = "#" + "".join(f"{channel:02x}" for channel in base)
+    positions = (
+        [segment_count // 3, 2 * segment_count // 3]
+        if star_count == 2
+        else [segment_count // 2]
+    )
+    frames = []
+    for position in positions:
+        for phase in range(frames_per_star):
+            level = min(phase, frames_per_star - phase) / (frames_per_star // 2)
+            rgb = (
+                round(start + (end - start) * level)
+                for start, end in zip(base, peak)
+            )
+            frame = [base_color] * segment_count
+            frame[position] = "#" + "".join(f"{channel:02x}" for channel in rgb)
+            frames.append(frame)
+    return Animation(
+        id=CHRISTMAS_STARS_ID,
+        name=CHRISTMAS_STARS_NAME,
+        speed=CHRISTMAS_STARS_SPEED,
+        keyframes=validate_keyframes(frames, segment_count),
+    )
+
+
 class AnimationStore:
     """Animations of all strips, persisted in the Home Assistant storage."""
 
@@ -215,34 +272,21 @@ class AnimationStore:
     async def async_seed_gentle_christmas_stars(
         self, entry_id: str, segment_count: int
     ) -> Animation:
-        """Add a slow, softly twinkling Christmas effect without replacing edits."""
+        """Seed or upgrade the unmodified default, preserving user edits."""
         if (existing := self.get(entry_id, CHRISTMAS_STARS_ID)) is not None:
-            return existing
-        if (existing := self.find(entry_id, CHRISTMAS_STARS_NAME)) is not None:
+            frames = existing["keyframes"]
+            old_count = len(frames[0]) if frames else 0
+            if not 1 <= old_count <= MAX_SEGMENT_COUNT:
+                return existing
+            if existing != _legacy_christmas_stars(old_count) and (
+                old_count == segment_count
+                or existing != _gentle_christmas_stars(old_count)
+            ):
+                return existing
+        elif (existing := self.find(entry_id, CHRISTMAS_STARS_NAME)) is not None:
             return existing
 
-        frame_count = min(16, protocol.max_keyframes(segment_count))
-        palette = ((96, 65, 34), (96, 80, 57))
-        frames = []
-        for frame_index in range(frame_count):
-            frame = []
-            for segment in range(segment_count):
-                if segment % 5:
-                    frame.append(OFF_COLOR)
-                    continue
-                star = segment // 5
-                phase = (frame_index + star * (frame_count // 3)) % frame_count
-                level = min(phase, frame_count - phase) / (frame_count // 2)
-                rgb = palette[star % len(palette)]
-                frame.append("#" + "".join(f"{round(channel * level):02x}" for channel in rgb))
-            frames.append(frame)
-
-        animation = Animation(
-            id=CHRISTMAS_STARS_ID,
-            name=CHRISTMAS_STARS_NAME,
-            speed=CHRISTMAS_STARS_SPEED,
-            keyframes=validate_keyframes(frames, segment_count),
-        )
+        animation = _gentle_christmas_stars(segment_count)
         self._entries.setdefault(entry_id, {})[animation["id"]] = animation
         await self._async_write(entry_id)
         return animation

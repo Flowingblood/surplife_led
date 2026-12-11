@@ -186,8 +186,8 @@ def _legacy_christmas_stars(segment_count: int) -> Animation:
     )
 
 
-def _gentle_christmas_stars(segment_count: int) -> Animation:
-    """Make isolated stars brighten over a constant warm background."""
+def _legacy_warm_christmas_stars(segment_count: int) -> Animation:
+    """Reconstruct the exact default shipped in 1.0.12."""
     limit = min(16, protocol.max_keyframes(segment_count))
     star_count = 2 if segment_count > 1 and limit >= 8 else 1
     frames_per_star = limit // star_count
@@ -210,6 +210,30 @@ def _gentle_christmas_stars(segment_count: int) -> Animation:
             frame = [base_color] * segment_count
             frame[position] = "#" + "".join(f"{channel:02x}" for channel in rgb)
             frames.append(frame)
+    return Animation(
+        id=CHRISTMAS_STARS_ID,
+        name=CHRISTMAS_STARS_NAME,
+        speed=1,
+        keyframes=validate_keyframes(frames, segment_count),
+    )
+
+
+def _gentle_christmas_stars(segment_count: int) -> Animation:
+    """Make spaced stars brighten to white over a constant warm background."""
+    frame_count = min(16, protocol.max_keyframes(segment_count))
+    base = (80, 51, 24)
+    base_color = "#" + "".join(f"{channel:02x}" for channel in base)
+    first_star = 2 if segment_count >= 3 else 0
+    positions = range(first_star, segment_count, 5)
+    frames = []
+    for frame_index in range(frame_count):
+        frame = [base_color] * segment_count
+        for star, position in enumerate(positions):
+            phase = (frame_index + (star % 4) * frame_count // 4) % frame_count
+            level = min(phase, frame_count - phase) / (frame_count // 2)
+            rgb = (round(channel + (255 - channel) * level) for channel in base)
+            frame[position] = "#" + "".join(f"{channel:02x}" for channel in rgb)
+        frames.append(frame)
     return Animation(
         id=CHRISTMAS_STARS_ID,
         name=CHRISTMAS_STARS_NAME,
@@ -278,9 +302,13 @@ class AnimationStore:
             old_count = len(frames[0]) if frames else 0
             if not 1 <= old_count <= MAX_SEGMENT_COUNT:
                 return existing
-            if existing != _legacy_christmas_stars(old_count) and (
-                old_count == segment_count
-                or existing != _gentle_christmas_stars(old_count)
+            if (
+                existing != _legacy_christmas_stars(old_count)
+                and existing != _legacy_warm_christmas_stars(old_count)
+                and (
+                    old_count == segment_count
+                    or existing != _gentle_christmas_stars(old_count)
+                )
             ):
                 return existing
         elif (existing := self.find(entry_id, CHRISTMAS_STARS_NAME)) is not None:

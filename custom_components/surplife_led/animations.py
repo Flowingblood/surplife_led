@@ -25,6 +25,9 @@ CHRISTMAS_LIGHTS_ID = "default-classic-christmas-lights"
 CHRISTMAS_LIGHTS_NAME = "Classic Christmas Lights"
 CHRISTMAS_LIGHTS_SEGMENT_COUNT = 50
 CHRISTMAS_LIGHTS_COLORS = ("#ff0000", "#00ff00", "#0000ff", "#ffff00")
+CHRISTMAS_STARS_ID = "default-gentle-christmas-stars"
+CHRISTMAS_STARS_NAME = "Sanfte Weihnachtssterne"
+CHRISTMAS_STARS_SPEED = 1
 _LEGACY_SEEDED_FADE_OUT_ID = "default-fade-out-right-to-left"
 _LEGACY_SEEDED_FADE_OUT_NAME = "Fade-Out Rechts nach Links"
 
@@ -204,6 +207,41 @@ class AnimationStore:
             name=CHRISTMAS_LIGHTS_NAME,
             speed=STATIC_COLOR_SPEED,
             keyframes=validate_keyframes([keyframe], CHRISTMAS_LIGHTS_SEGMENT_COUNT),
+        )
+        self._entries.setdefault(entry_id, {})[animation["id"]] = animation
+        await self._async_write(entry_id)
+        return animation
+
+    async def async_seed_gentle_christmas_stars(
+        self, entry_id: str, segment_count: int
+    ) -> Animation:
+        """Add a slow, softly twinkling Christmas effect without replacing edits."""
+        if (existing := self.get(entry_id, CHRISTMAS_STARS_ID)) is not None:
+            return existing
+        if (existing := self.find(entry_id, CHRISTMAS_STARS_NAME)) is not None:
+            return existing
+
+        frame_count = min(16, protocol.max_keyframes(segment_count))
+        palette = ((96, 65, 34), (96, 80, 57))
+        frames = []
+        for frame_index in range(frame_count):
+            frame = []
+            for segment in range(segment_count):
+                if segment % 5:
+                    frame.append(OFF_COLOR)
+                    continue
+                star = segment // 5
+                phase = (frame_index + star * (frame_count // 3)) % frame_count
+                level = min(phase, frame_count - phase) / (frame_count // 2)
+                rgb = palette[star % len(palette)]
+                frame.append("#" + "".join(f"{round(channel * level):02x}" for channel in rgb))
+            frames.append(frame)
+
+        animation = Animation(
+            id=CHRISTMAS_STARS_ID,
+            name=CHRISTMAS_STARS_NAME,
+            speed=CHRISTMAS_STARS_SPEED,
+            keyframes=validate_keyframes(frames, segment_count),
         )
         self._entries.setdefault(entry_id, {})[animation["id"]] = animation
         await self._async_write(entry_id)

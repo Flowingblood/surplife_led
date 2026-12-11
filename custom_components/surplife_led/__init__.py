@@ -36,6 +36,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SurplifeConfigEntry) -> 
     await panel.async_register_panel(hass)
     store = hass.data[DATA_STORE]
     await store.async_seed_classic_christmas_lights(entry.entry_id)
+    segment_count = int(entry.options.get(CONF_SEGMENT_COUNT, DEFAULT_SEGMENT_COUNT))
+    await store.async_seed_gentle_christmas_stars(entry.entry_id, segment_count)
 
     address: str = entry.data[CONF_ADDRESS]
     ble_device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)
@@ -71,7 +73,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SurplifeConfigEntry) -> 
     entry.runtime_data = SurplifeData(
         device=device,
         store=hass.data[DATA_STORE],
-        segment_count=int(entry.options.get(CONF_SEGMENT_COUNT, DEFAULT_SEGMENT_COUNT)),
+        segment_count=segment_count,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

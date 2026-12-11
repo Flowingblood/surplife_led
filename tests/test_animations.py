@@ -113,6 +113,69 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.animation_store.animations("entry"), [animation])
         self.store_factory.return_value.async_save.assert_awaited_once()
 
+    async def test_christmas_stars_fit_and_encode_for_supported_strip_lengths(self) -> None:
+        for segment_count in (1, 20, 50, 100, 233, 500):
+            with self.subTest(segment_count=segment_count):
+                animation = await self.animation_store.async_seed_gentle_christmas_stars(
+                    str(segment_count), segment_count
+                )
+                frames = animation["keyframes"]
+                self.assertEqual(animation["speed"], 1)
+                self.assertGreaterEqual(len(frames), 3)
+                self.assertLessEqual(len(frames), animations.protocol.max_keyframes(segment_count))
+                self.assertTrue(all(len(frame) == segment_count for frame in frames))
+                self.assertEqual(animations.validate_keyframes(frames, segment_count), frames)
+                encoded = animations.protocol.encode_animation(
+                    animations.keyframes_to_hsv(frames, segment_count, (0, 0), 1.0),
+                    animation["speed"],
+                )
+                self.assertLessEqual(len(encoded), animations.protocol.MAX_FILE_SIZE)
+                if segment_count >= 6:
+                    self.assertNotEqual(
+                        [frame[0] for frame in frames], [frame[5] for frame in frames]
+                    )
+
+    async def test_christmas_stars_fade_in_and_out_in_staggered_warm_colors(self) -> None:
+        animation = await self.animation_store.async_seed_gentle_christmas_stars("entry", 50)
+        frames = animation["keyframes"]
+        first_star = [int(frame[0][1:3], 16) for frame in frames]
+        self.assertEqual(first_star[0], 0)
+        self.assertEqual(first_star[:9], sorted(first_star[:9]))
+        self.assertEqual(first_star[8:], sorted(first_star[8:], reverse=True))
+        self.assertGreater(first_star[8], first_star[1])
+        self.assertNotEqual(
+            [frame[0] for frame in frames], [frame[5] for frame in frames]
+        )
+        for frame in frames:
+            for index, color in enumerate(frame):
+                if index % 5:
+                    self.assertEqual(color, animations.OFF_COLOR)
+                red, green, blue = animations.hex_to_rgb(color)
+                self.assertGreaterEqual(red, green)
+                self.assertGreaterEqual(green, blue)
+                self.assertLessEqual(red, 96)
+
+    async def test_christmas_stars_preserve_existing_edits_and_name_collision(self) -> None:
+        animation = await self.animation_store.async_seed_gentle_christmas_stars("entry", 50)
+        animation["name"] = "Eigene Sterne"
+        animation["keyframes"][0][0] = "#abcdef"
+        result = await self.animation_store.async_seed_gentle_christmas_stars("entry", 100)
+        self.assertIs(result, animation)
+        self.assertEqual(result["keyframes"][0][0], "#abcdef")
+        self.store_factory.return_value.async_save.assert_awaited_once()
+
+        existing = {
+            "id": "user-stars",
+            "name": animations.CHRISTMAS_STARS_NAME.upper(),
+            "speed": 42,
+            "keyframes": [["#abcdef"]],
+        }
+        self.animation_store._entries["other"] = {existing["id"]: existing}
+        result = await self.animation_store.async_seed_gentle_christmas_stars("other", 50)
+        self.assertIs(result, existing)
+        self.assertEqual(self.animation_store.animations("other"), [existing])
+        self.store_factory.return_value.async_save.assert_awaited_once()
+
     async def test_removes_only_exact_legacy_seeded_fade_outs(self) -> None:
         legacy_animations = animations._legacy_seeded_fade_out_animations()
         self.assertEqual(

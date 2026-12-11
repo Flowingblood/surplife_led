@@ -10,7 +10,7 @@ Jedes Segment, jeder Keyframe, jede Farbe. Lokal, ohne Cloud und ohne App.
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
 [![Bluetooth LE](https://img.shields.io/badge/Bluetooth-LE-0082FC?style=for-the-badge&logo=bluetooth&logoColor=white)](#-voraussetzungen)
-[![Version](https://img.shields.io/badge/Version-1.0.10-FF8A00?style=for-the-badge)](https://github.com/Flowingblood/surplife_led/releases)
+[![Version](https://img.shields.io/badge/Version-1.0.11-FF8A00?style=for-the-badge)](https://github.com/Flowingblood/surplife_led/releases)
 [![100 % lokal](https://img.shields.io/badge/100%25-lokal-2EA043?style=for-the-badge)](#-technische-details)
 
 [![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Flowingblood&repository=surplife_led&category=integration)
@@ -76,6 +76,14 @@ Jedes Segment, jeder Keyframe, jede Farbe. Lokal, ohne Cloud und ohne App.
 
 Danach gibt es ein neues Licht, z. B. `light.iotbtc9d`, und in der Seitenleiste den Eintrag **Surplife LED**.
 Die Segmentanzahl kannst du jederzeit unter **Konfigurieren** ändern.
+
+Die Vorlage **Sanfte Weihnachtssterne** erscheint im Editor und als Lichteffekt.
+Einzelne warmweiße Sterne leuchten langsam auf und verblassen versetzt; Farbe,
+Geschwindigkeit und Keyframes lassen sich im Editor anpassen. Die Vorlage wird
+für die beim ersten Anlegen eingestellte Segmentzahl erstellt und danach nicht
+automatisch überschrieben. Nach einer Vergrößerung der Segmentzahl müssen
+gegebenenfalls im Editor Keyframes entfernt werden, damit die Animation wieder
+in den Speicher der Kette passt.
 
 ---
 

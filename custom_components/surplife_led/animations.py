@@ -218,8 +218,8 @@ def _legacy_warm_christmas_stars(segment_count: int) -> Animation:
     )
 
 
-def _gentle_christmas_stars(segment_count: int) -> Animation:
-    """Make spaced stars brighten to white over a constant warm background."""
+def _legacy_white_christmas_stars(segment_count: int) -> Animation:
+    """Reconstruct the 16-keyframe default shipped in version 1.0.13."""
     frame_count = min(16, protocol.max_keyframes(segment_count))
     base = (80, 51, 24)
     base_color = "#" + "".join(f"{channel:02x}" for channel in base)
@@ -230,6 +230,31 @@ def _gentle_christmas_stars(segment_count: int) -> Animation:
         frame = [base_color] * segment_count
         for star, position in enumerate(positions):
             phase = (frame_index + (star % 4) * frame_count // 4) % frame_count
+            level = min(phase, frame_count - phase) / (frame_count // 2)
+            rgb = (round(channel + (255 - channel) * level) for channel in base)
+            frame[position] = "#" + "".join(f"{channel:02x}" for channel in rgb)
+        frames.append(frame)
+    return Animation(
+        id=CHRISTMAS_STARS_ID,
+        name=CHRISTMAS_STARS_NAME,
+        speed=CHRISTMAS_STARS_SPEED,
+        keyframes=validate_keyframes(frames, segment_count),
+    )
+
+
+def _gentle_christmas_stars(segment_count: int) -> Animation:
+    """Use every supported keyframe to smoothly brighten spaced stars to white."""
+    frame_count = protocol.max_keyframes(segment_count)
+    base = (80, 51, 24)
+    base_color = "#" + "".join(f"{channel:02x}" for channel in base)
+    first_star = 2 if segment_count >= 3 else 0
+    positions = range(first_star, segment_count, 5)
+    star_count = len(positions)
+    frames = []
+    for frame_index in range(frame_count):
+        frame = [base_color] * segment_count
+        for star, position in enumerate(positions):
+            phase = (frame_index + star * frame_count // star_count) % frame_count
             level = min(phase, frame_count - phase) / (frame_count // 2)
             rgb = (round(channel + (255 - channel) * level) for channel in base)
             frame[position] = "#" + "".join(f"{channel:02x}" for channel in rgb)
@@ -305,6 +330,7 @@ class AnimationStore:
             if (
                 existing != _legacy_christmas_stars(old_count)
                 and existing != _legacy_warm_christmas_stars(old_count)
+                and existing != _legacy_white_christmas_stars(old_count)
                 and (
                     old_count == segment_count
                     or existing != _gentle_christmas_stars(old_count)

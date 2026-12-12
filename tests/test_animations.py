@@ -121,8 +121,7 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
                 )
                 frames = animation["keyframes"]
                 self.assertEqual(animation["speed"], 1)
-                self.assertGreaterEqual(len(frames), 3)
-                self.assertLessEqual(len(frames), animations.protocol.max_keyframes(segment_count))
+                self.assertEqual(len(frames), animations.protocol.max_keyframes(segment_count))
                 self.assertTrue(all(len(frame) == segment_count for frame in frames))
                 self.assertEqual(animations.validate_keyframes(frames, segment_count), frames)
                 encoded = animations.protocol.encode_animation(
@@ -130,6 +129,17 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
                     animation["speed"],
                 )
                 self.assertLessEqual(len(encoded), animations.protocol.MAX_FILE_SIZE)
+                self.assertEqual(
+                    len(encoded),
+                    animations.protocol.HEADER_SIZE
+                    + len(frames) * animations.protocol.keyframe_size(segment_count),
+                )
+                chunks = animations.protocol.build_upload_messages(encoded)
+                self.assertEqual(
+                    len(chunks),
+                    1 + (len(encoded) + animations.protocol.CHUNK_SIZE - 1)
+                    // animations.protocol.CHUNK_SIZE + 2,
+                )
                 background = "#503318"
                 for frame in frames:
                     self.assertTrue(all(color != animations.OFF_COLOR for color in frame))
@@ -137,6 +147,13 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(all(b - a >= 5 for a, b in zip(stars, stars[1:])))
                 hsv_frames = animations.keyframes_to_hsv(frames, segment_count, (0, 0), 0.1)
                 self.assertTrue(all(color[2] > 0 for frame in hsv_frames for color in frame))
+
+    def test_fifty_segment_limit_uses_full_file_but_not_one_more_keyframe(self) -> None:
+        self.assertEqual(animations.protocol.max_keyframes(50), 32)
+        largest = animations.protocol.encode_animation([[bytes(3)] * 50] * 32, speed=1)
+        self.assertEqual(len(largest), 8045)
+        with self.assertRaises(animations.protocol.AnimationTooLargeError):
+            animations.protocol.encode_animation([[bytes(3)] * 50] * 33, speed=1)
 
     async def test_christmas_stars_fade_to_white_over_constant_background(self) -> None:
         animation = await self.animation_store.async_seed_gentle_christmas_stars("entry", 50)
@@ -147,7 +164,10 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
             if any(frame[index] != background for frame in frames)
         ]
         self.assertEqual(positions, list(range(2, 50, 5)))
-        self.assertTrue(all(sum(color != background for color in frame) >= 7 for frame in frames))
+        self.assertEqual(len(frames), 32)
+        self.assertTrue(
+            all(9 <= sum(color != background for color in frame) <= 10 for frame in frames)
+        )
         for index in range(50):
             reds = [animations.hex_to_rgb(frame[index])[0] for frame in frames]
             if index not in positions:
@@ -157,11 +177,9 @@ class AnimationTests(unittest.IsolatedAsyncioTestCase):
             self.assertLessEqual(
                 max(abs(a - b) for a, b in zip(reds, reds[1:] + reds[:1])), 22
             )
-        self.assertEqual(
-            [animations.hex_to_rgb(frame[2])[0] for frame in frames],
-            [80, 102, 124, 146, 168, 189, 211, 233,
-             255, 233, 211, 189, 168, 146, 124, 102],
-        )
+        self.assertEqual(frames[0][2], background)
+        self.assertEqual(frames[16][2], "#ffffff")
+        self.assertEqual(frames[31][2], "#5b4026")
         self.assertNotEqual(
             [frame[2] for frame in frames], [frame[7] for frame in frames]
         )
